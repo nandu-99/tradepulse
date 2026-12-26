@@ -1,0 +1,230 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_NEON",
+      "label": "TradePulse Neon",
+      "type": "datasource",
+      "pluginId": "grafana-postgresql-datasource",
+      "pluginName": "PostgreSQL"
+    }
+  ],
+  "title": "TradePulse - Simulation - Post-trade analysis",
+  "schemaVersion": 39,
+  "editable": true,
+  "refresh": "",
+  "time": {
+    "from": "2026-12-24T04:30:00.000Z",
+    "to": "2026-12-24T05:30:00.000Z"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Session close · INR",
+      "description": "Simulation · SIM-01 · 24 Dec 2026 · IST",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_NEON}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_NEON}"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "WITH snapshot AS MATERIALIZED (SELECT tradepulse.replay_metrics('SIM-01',3600000000) AS m)\nselect (m#>>'{valuation,net}')::numeric+(m#>>'{valuation,fees}')::numeric \"Gross\", (m#>>'{valuation,fees}')::numeric \"Fees\",(m#>>'{valuation,net}')::numeric \"Net\", (m#>>'{valuation,drawdown}')::numeric \"Drawdown\",round((m->>'slippage_bps')::numeric,3) \"Slippage bps\",round((m->>'fill_rate')::numeric,2) \"Fill rate %\" from snapshot"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "N/A"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      }
+    },
+    {
+      "id": 7,
+      "title": "Cumulative net P&L and maximum drawdown · INR",
+      "description": "Minute closes · SIM-01",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_NEON}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_NEON}"
+          },
+          "format": "time_series",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "select time,net::float8 as \"Net P&L\",drawdown::float8 as \"Maximum drawdown\" from tradepulse.closing_curve where session_id='SIM-01' order by time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2,
+          "unit": "currencyINR",
+          "custom": {
+            "lineWidth": 2,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "P&L by strategy · INR",
+      "description": "Simulation · SIM-01 · 24 Dec 2026 · IST",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_NEON}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_NEON}"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "select strategy,round(sum(realized),2) \"Realized\",round(sum(unrealized),2) \"Unrealized\",round(sum(fees),2) \"Fees\",round(sum(net),2) \"Net\" from tradepulse.closing_books where session_id='SIM-01' group by 1 order by 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "N/A"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      }
+    },
+    {
+      "id": 3,
+      "title": "P&L by symbol · INR",
+      "description": "Simulation · SIM-01 · 24 Dec 2026 · IST",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_NEON}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_NEON}"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "select symbol,round(sum(realized),2) \"Realized\",round(sum(unrealized),2) \"Unrealized\",round(sum(fees),2) \"Fees\",round(sum(net),2) \"Net\" from tradepulse.closing_books where session_id='SIM-01' group by 1 order by 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "N/A"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Open positions",
+      "description": "Simulation · SIM-01 · 24 Dec 2026 · IST",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 12
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_NEON}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_NEON}"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "select symbol,strategy,quantity,round(cost,2) \"Average INR\",mark \"Mark INR\",round(unrealized,2) \"Unrealized INR\" from tradepulse.closing_books where session_id='SIM-01' and quantity<>0 order by 1,2"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "N/A"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      }
+    }
+  ],
+  "uid": "tp-analytics",
+  "timezone": "Asia/Kolkata"
+}

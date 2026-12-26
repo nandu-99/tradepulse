@@ -10,7 +10,8 @@ try {
     for (const panel of dashboard.panels) {
       const {rows} = await db.query(panel.targets[0].rawSql);
       if (panel.type === "stat") assert.equal(rows.length,1);
-      else if (mode === "reference") assert.equal(rows.length,360);
+      else if (mode === "reference" && panel.type === "timeseries") assert.equal(rows.length,360);
+      else if (mode === "reference") assert.ok(rows.length, panel.title);
       if (mode === "shared" && panel.id === 1) {
         assert.equal(panel.type, "table");
         assert.equal(panel.options.showHeader, true);

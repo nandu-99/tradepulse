@@ -1,56 +1,50 @@
-# Phase 3 - Monitoring and alert test
+# Monitoring and alert delivery
 
-## 1. Import the dashboards
+A reviewer can investigate the entire incident using the [reference dashboard and evidence](../README.md#follow-one-incident). Opening a dashboard or starting Simulation Lab never activates the operator rule.
 
-Use Grafana's dashboard import screen twice. Choose the existing Neon PostgreSQL source for DS_NEON each time.
+## What happened in Run 2
 
-- [Reference session](../grafana/reference.json) shows the completed hour on 24 December 2026, from 10:00 to 11:00 IST. Keep the saved time range. First-fill P99 crosses 40 ms at the 10:32:10 sample and is still above it at 10:36:50. The last minute of slow fills takes time to leave the rolling window.
-- [Shared replay](../grafana/shared.json) shows only the current cycle. The charts start after the first complete ten-second bucket. No first fill means no latency observation. No pending orders means the age is N/A.
+The simulator delayed first fills from 10:32 to 10:36 IST on 24 December 2026. The rolling metric remained elevated through the 10:36:50 sample. The controlled replay used the eight minutes from 10:31 to 10:39. Grafana evaluated this replay on **26 December 2026**. These two clocks explain why the chart and the notifications show different times.
 
-The two dashboards read synthetic orders. Neither can start an operator run. Only publish the reference dashboard after checking its contents. Test the external link in an incognito window. Keep the operator and alert configuration private.
+| Grafana time in IST | State | First-fill P99 | Evidence |
+| --- | --- | ---: | --- |
+| 12:45:30 | Pending | 48.78 ms | First qualifying breach in rule history |
+| 12:46:30 | Firing | 48.72 ms | [Slack](../public/evidence/slack-firing.png) and [email](../public/evidence/email-firing.png) |
+| 12:50:30 | Resolved | 3.79 ms | [Slack](../public/evidence/slack-resolved.png) and [email](../public/evidence/email-resolved.png) |
 
-## 2. Deploy the routes
+The [operator log](../public/evidence/webhooks.png) shows two events for Run 2. The UTC timestamps 07:16:30 and 07:20:30 are the Grafana event times. Delivery time can differ. Query A returns the latency in milliseconds. Condition C is 1 above 40 ms and 0 otherwise. Check the rule state separately because C can already be 1 during the pending minute.
 
-The local setup generated .env.monitor with file mode 600. Keep this file private. Never paste its contents into chat or screenshots. Use Vercel's project settings to add these server-only values to Production before deploying the new code through the usual GUI workflow.
+## Dashboard setup
 
-| Variable | Purpose |
+Import the [four dashboard files](../README.md#public-grafana-dashboards) into Grafana and select the restricted PostgreSQL data source for each. Keep the saved reference hour. Shared Replay starts at the current hour and needs a complete ten-second bucket before its first point. Empty latency samples and pending ages appear as unavailable.
+
+Review the synthetic data before sharing. Publish each dashboard separately, test it signed out and set the matching [Vercel variables](setup.md#vercel-production). Keep alert settings and operator access private.
+
+## Operator setup
+
+1. Check that the local control script targets your own deployment. The server and CLI must use the same operator token. Run `npm run monitor -- status` to read the latest five runs.
+2. In Grafana configure **TradePulse Alerts** with a dedicated Slack test channel, a test email recipient and a signed webhook. Use the deployed route implemented in [the webhook handler](../src/app/api/grafana/webhook/route.ts). Keep the Slack integration secret in Grafana.
+3. Use POST, the default JSON payload, HMAC-SHA256 with `GRAFANA_WEBHOOK_SECRET`, signature header `X-Grafana-Alerting-Signature` and timestamp header `X-TradePulse-Timestamp`. Send a single alert per group. Enable resolved messages for all three integrations.
+4. Use the [rule checklist](../grafana/severe.md). The query reads the operator signal, which returns zero when idle and withholds latency when there are fewer than 30 first fills. A missing result or query error keeps the previous state. Check query health separately.
+
+## Optional controlled delivery test
+
+**This test sends external notifications.** Get approval and confirm test destinations first. Leave the rule paused during ordinary reviews.
+
+1. Enable rule evaluation and run `npm run monitor -- start` once. Save the run ID. The database permits one active run at a time.
+2. Check Grafana History for Normal → Pending → Alerting → Normal. Checks run every 30 seconds. A one-minute pending period filters out short spikes. The alert clears on the first qualifying normal evaluation.
+3. Compare Slack and email with `npm run monitor -- status` for the same run. Expect one firing and one recovery in each destination. The database deduplicates webhook retries. An ended run without confirmed recovery is inconclusive.
+4. Allow the full eight minutes, then pause evaluation. To interrupt an active test use `npm run monitor -- stop <run-id>`, replacing the placeholder with its numeric ID. Stopping early can interrupt recovery.
+
+## Troubleshooting
+
+| Result | Check |
 | --- | --- |
-| MONITOR_DATABASE_URL | Restricted Neon account for the operator and webhook |
-| OPERATOR_TOKEN | Authenticates the local control script |
-| GRAFANA_WEBHOOK_SECRET | Shared signing key for Grafana |
+| 401 | Verify the operator credential or the webhook signature, timestamp and five-minute clock tolerance. |
+| 409 | Check for an existing active run. |
+| 413 | The webhook body exceeds 64 KiB. |
+| 422 | Verify grouping, run ID, severity label and event times. A generic contact-point test lacks the expected run. |
+| 429 | Wait for Retry-After. Each server instance allows 10 starts, 10 stops and 60 status calls per minute in separate windows. |
+| 503 | Check server configuration, database connectivity and role grants. |
 
-Keep DATABASE_URL unchanged. Never upload DIRECT_URL, .env.readers or .env.monitor. Copy the individual values only. After deployment, run `npm run monitor -- status` locally. An empty list is expected before the first run. A 404 usually means the new routes have not been deployed.
-
-## 3. Set up the test destinations
-
-Use a private Slack test channel and your own email. In Grafana Alerting create one contact point named **TradePulse test**. Add Slack and email, then test those integrations individually. For Slack use a Slack app incoming webhook for that channel. Store its URL only in Grafana. Add the third integration using these settings.
-
-| Webhook option | Value |
-| --- | --- |
-| Method | POST |
-| URL | https://tradepulse-pi.vercel.app/api/grafana/webhook |
-| HMAC secret | The exact GRAFANA_WEBHOOK_SECRET value from .env.monitor |
-| Signature header | X-Grafana-Alerting-Signature |
-| Timestamp header | X-TradePulse-Timestamp |
-| Payload | Default Grafana JSON, one alert per group |
-
-A generic contact point test has no valid run ID and will return 422 on the webhook. Use a real controlled run for this integration. A 401 indicates a signature or timestamp problem. A 503 indicates missing configuration or database trouble.
-
-## 4. Configure the rule and run once
-
-Follow the [severe delay rule](../grafana/severe.md). Preview query A first. Expect idle and 0. Enable evaluation only for the demonstration.
-
-1. Run `npm run monitor -- start` locally once. Keep the returned run_id. A second start while active returns 409.
-2. The eight-minute run reads 10:31-10:39 IST from SIM-01. Expect a minute of normal data, four minutes of slow fills, about a minute for the rolling window to clear, then about two minutes of normal data.
-3. Inspect Grafana rule history for Pending, Alerting and Normal. With a 30-second evaluation interval and a one-minute pending period, expect firing around minute two and recovery around minute six. Notification grouping may add delay.
-4. Run `npm run monitor -- status`. Expect one resolved row with two webhook events. Check that both Slack and email each contain one firing and one recovery for that same run. Record timestamps separately. Webhook receipts only prove that Grafana contacted the app.
-5. Let the run expire and pause the Grafana rule to avoid background queries. To interrupt a run use `npm run monitor -- stop 123` with the actual run ID. A stopped or expired run without confirmed recovery is marked ended.
-
-## Verification
-
-- `npm run monitor:check` reads the panel queries and rule signal using the configured Grafana database role.
-- `npm test` exercises the HTTP validation and signed webhook handler.
-- Run tests/monitor.sql only in a disposable seeded database as a local admin. It changes the simulated clock inside a rolled-back transaction.
-- To simulate a query failure in Grafana, use an unsaved preview of a separate query. Never edit the active test rule to force an error.
-
-See Grafana's [table alert guide](https://grafana.com/docs/grafana/latest/alerting/examples/table-data/), [Slack setup](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/manage-contact-points/integrations/configure-slack/) and [webhook settings](https://grafana.com/docs/grafana/latest/alerting/configure-notifications/manage-contact-points/integrations/webhook-notifier/).
+The application stores Grafana transitions. If a Slack or email receipt is missing, check the destination and Grafana notification history before claiming delivery.

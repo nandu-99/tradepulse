@@ -64,7 +64,9 @@ async function setup() {
       await admin.query(`grant execute on function tradepulse.replay_metrics(text,bigint),
         tradepulse.order_snapshot(text,bigint) to ${username}`);
     }
+    await admin.query(readFileSync("scripts/post-trade.sql","utf8"));
     await setupMonitor(admin, direct);
+    await admin.query(readFileSync("scripts/acknowledgements.sql","utf8"));
     await admin.query("commit");
     for (const url of readers) {
       const client = new Client({connectionString: url.href, connectionTimeoutMillis: 12000});

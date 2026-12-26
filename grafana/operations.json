@@ -1,0 +1,279 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_NEON",
+      "label": "TradePulse Neon",
+      "type": "datasource",
+      "pluginId": "grafana-postgresql-datasource",
+      "pluginName": "PostgreSQL"
+    }
+  ],
+  "title": "TradePulse - Simulation - Trading operations",
+  "schemaVersion": 39,
+  "editable": true,
+  "refresh": "",
+  "time": {
+    "from": "2026-12-24T04:30:00.000Z",
+    "to": "2026-12-24T05:30:00.000Z"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Order status and pending age",
+      "description": "All values use the same replay time. Pending means active with no first fill. Ages are N/A when none are pending.",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_NEON}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_NEON}"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "WITH snapshot AS MATERIALIZED (SELECT tradepulse.replay_metrics('SIM-01',3600000000) AS m)\nSELECT (m->>'submitted')::int AS \"Submitted\",\n       (m->>'filled')::int AS \"Fully filled\",\n       (m->>'rejected')::int AS \"Rejected\",\n       (SELECT count(*)::int FROM tradepulse.order_snapshot('SIM-01',(m->>'cursor_us')::bigint) WHERE status='cancelled') AS \"Cancelled\",\n       (m->>'partial')::int AS \"Partial\",\n       (m->>'pending')::int AS \"Awaiting first fill\",\n       (m->>'pending_p95_us')::float8/1000 AS \"Pending P95\",\n       (m->>'pending_max_us')::float8/1000 AS \"Oldest pending\"\nFROM snapshot"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "noValue": "N/A",
+          "custom": {
+            "align": "center",
+            "minWidth": 135
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pending P95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Oldest pending"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      }
+    },
+    {
+      "id": 9,
+      "title": "Throughput - rolling minute",
+      "description": "An order can have multiple executions.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_NEON}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_NEON}"
+          },
+          "format": "time_series",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT time, orders_s AS \"Orders\", executions_s AS \"Executions\" FROM tradepulse.reference_latency ORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "decimals": 2,
+          "noValue": "N/A",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 6,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisSoftMin": 0,
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "title": "Feed health",
+      "description": "Simulation · SIM-01 · 24 Dec 2026 · IST",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 16,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_NEON}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_NEON}"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "WITH snapshot AS MATERIALIZED (SELECT tradepulse.replay_metrics('SIM-01',3600000000) AS m)\nselect (m#>>'{valuation,feed_age_us}')::float/1e6 \"Quote age (s)\",case when (m#>>'{valuation,stale}')::boolean then 'Stale' else 'Current' end \"Valuation\",to_char((m->>'as_of')::timestamptz at time zone 'Asia/Kolkata','HH24:MI:SS') \"Simulation time IST\" from snapshot"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "N/A"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      }
+    },
+    {
+      "id": 16,
+      "title": "Rejections by reason",
+      "description": "Simulation · SIM-01 · 24 Dec 2026 · IST",
+      "type": "table",
+      "gridPos": {
+        "x": 16,
+        "y": 12,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_NEON}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_NEON}"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "select reason \"Reason\",count(*) \"Rejected\" from tradepulse.order_snapshot('SIM-01',3600000000) where status='rejected' group by reason"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "N/A"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      }
+    },
+    {
+      "id": 17,
+      "title": "Latest executions · IST",
+      "description": "Simulation · SIM-01 · 24 Dec 2026 · IST",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_NEON}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_NEON}"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "select to_char(time '10:00:00'+offset_us*interval '1 microsecond','HH24:MI:SS.MS') \"Time\",execution_id \"Execution\",order_id \"Order\",symbol \"Symbol\",side \"Side\",qty \"Shares\",price \"Price INR\" from tradepulse.reference_trades where offset_us<=3600000000 order by offset_us desc, execution_id desc limit 12"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "N/A"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      }
+    }
+  ],
+  "uid": "tp-operations",
+  "timezone": "Asia/Kolkata"
+}

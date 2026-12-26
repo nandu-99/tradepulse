@@ -4,18 +4,18 @@ Use these settings for a Grafana-managed rule. This file is a GUI checklist. Onl
 
 | Setting | Value |
 | --- | --- |
-| Name | TradePulse simulation - severe first-fill delay |
+| Name | TradePulse simulation - Severe first-fill delay |
 | Query A | PostgreSQL, Code, Table. Paste [severe.sql](severe.sql). |
-| Condition B | Threshold on A, IS ABOVE 40. Set B as the alert condition. |
+| Condition C | Threshold on A, IS ABOVE 40. Set C as the alert condition. |
 | Evaluation group | tradepulse-demo, every 30 seconds |
 | Pending period | 1 minute |
 | Keep firing for | 0 seconds |
 | No data | Keep Last State |
 | Error or timeout | Keep Last State |
 | Label | tradepulse_rule = severe |
-| Dashboard and panel | TradePulse - Simulation - Reference session, First fill latency - rolling minute |
-| Contact point | TradePulse test |
-| Group by | alertname, run_key |
+| Dashboard and panel | TradePulse - Simulation - Execution performance, panel 7, First fill latency - rolling minute |
+| Contact point | TradePulse Alerts |
+| Group by | grafana_folder, alertname, run_key |
 | Group wait / interval / repeat | 10 seconds / 30 seconds / 4 hours |
 
 Query A returns one string label and one number in milliseconds. Use a threshold expression that preserves the run_key label. A classic condition drops labels. The inactive result is idle and zero. With fewer than 30 first fills the active query returns no row. Inspect rule health for missing data and database failures. Neither establishes recovery.
@@ -32,7 +32,7 @@ Description annotation
 SIM-01 | All symbols | Rolling 60 seconds | Critical above 40 ms for 1 minute with at least 30 first fills. The linked dashboard shows the original simulated hour. Review 10:32-10:37 IST.
 ```
 
-For the Slack and email message fields, use this notification template. Keep Grafana's default JSON body on the webhook.
+Optional custom Slack and email template for future runs. Run 2 used Grafana’s default formatting. Keep Grafana's default JSON body on the webhook.
 
 ```text
 {{ range .Alerts }}

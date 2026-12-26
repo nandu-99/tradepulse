@@ -351,6 +351,123 @@
           "sort": "desc"
         }
       }
+    },
+    {
+      "id": 15,
+      "title": "Feed health",
+      "description": "Simulation · SIM-01 · 24 Dec 2026 · IST",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_NEON}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_NEON}"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "with snapshot as materialized (select metrics m from tradepulse.live_overview) select (m#>>'{valuation,feed_age_us}')::float/1e6 \"Quote age (s)\",case when (m#>>'{valuation,stale}')::boolean then 'Stale' else 'Current' end \"Valuation\",to_char((m->>'as_of')::timestamptz at time zone 'Asia/Kolkata','HH24:MI:SS') \"Simulation time IST\" from snapshot"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "N/A"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      }
+    },
+    {
+      "id": 16,
+      "title": "Rejections by reason",
+      "description": "Simulation · SIM-01 · 24 Dec 2026 · IST",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_NEON}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_NEON}"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "select reason \"Reason\",count(*) \"Rejected\" from tradepulse.order_snapshot('SIM-01',(select (metrics->>'cursor_us')::bigint from tradepulse.live_overview)) where status='rejected' group by reason"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "N/A"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      }
+    },
+    {
+      "id": 17,
+      "title": "Latest executions · IST",
+      "description": "Simulation · SIM-01 · 24 Dec 2026 · IST",
+      "type": "table",
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 24,
+        "h": 10
+      },
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_NEON}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_NEON}"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "select to_char(time '10:00:00'+offset_us*interval '1 microsecond','HH24:MI:SS.MS') \"Time\",execution_id \"Execution\",order_id \"Order\",symbol \"Symbol\",side \"Side\",qty \"Shares\",price \"Price INR\" from tradepulse.reference_trades where offset_us<=(select (metrics->>'cursor_us')::bigint from tradepulse.live_overview) order by offset_us desc, execution_id desc limit 12"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "N/A"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "md"
+      }
     }
   ],
   "uid": "tp-shared",

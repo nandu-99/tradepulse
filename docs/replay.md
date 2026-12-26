@@ -2,14 +2,22 @@
 
 The dataset contains synthetic orders. The three strategy names are labels. No broker or exchange receives an order.
 
-## Setup
+## Choose a clock
 
-Use Node 22.13+ and Python 3.10+ with the standard library. Use the project owner's direct database URL only in the local setup environment. Keep .env.local and .env.readers private.
+Follow [setup](setup.md) first. The overview opens the completed reference session. Select Shared replay or open `/?live=1` to see the current hourly cycle. The page refreshes every 15 seconds while visible. Pause updates freezes the view while the database clock continues. Resume fetches the current data. Simulation Lab has its own pauseable clock and runs at 10x speed.
 
-1. Run `npm run db:setup` to apply the SQL migrations and reader grants.
-2. Run `npm run db:replay` twice. A new database imports 11 sessions. A repeat imports zero. Each run validates row counts, sample cutoffs, prices, P&L and permissions before committing. If a fixture changes, use a new session ID or a deliberate migration.
-3. Run `npm run test:simulator` and `npm test`. Run tests/replay.sql in a disposable seeded database as a local admin. It rolls back its test records.
-4. Run `npm run dev` and open /api/replay. The homepage and /api/overview still show the Phase 1 sample.
+The health route checks connectivity. `/api/replay` returns shared replay metrics. The older `/api/overview` endpoint returns a four-order connectivity sample. The overview page uses [the dashboard service](../src/services/dashboard.ts) for actual session metrics.
+
+## Metric definitions
+
+| Metric | Interpretation |
+| --- | --- |
+| First-fill latency | Time from submission to the first execution. Later fills do not add samples. |
+| P50, P95 and P99 | Median, 95th and 99th percentiles. The chart uses the previous 60 seconds. A closing report uses the entire session. |
+| Acknowledgement latency | Time from submission until the venue acknowledges the order. |
+| Fill rate | Fully filled orders divided by submitted orders. A cancelled order with a partial execution contributes a latency sample but does not count as fully filled. |
+| Throughput | Submitted orders or executed trades per second. One order can generate multiple executions. |
+| Pending age | Time since submission for active orders awaiting their first fill. An empty pending set has no age. |
 
 ## Replay
 
@@ -49,4 +57,4 @@ SIM-01 runs from 10:00 to 11:00 IST on 24 December 2026. Delayed fills start at 
 | loss | Adverse mark on an open position |
 | volume | Three times normal submissions for three minutes |
 
-The public replay is read-only. These fixtures do not send notifications.
+The database has 11 sessions including SIM-01. The ack fixture is reserved for tests. Simulation Lab offers a baseline and eight scenarios. The severe replay uses the corresponding six minutes of SIM-01. The public replay is read-only. These fixtures do not send notifications.
