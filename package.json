@@ -13,7 +13,11 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:setup": "node --env-file=.env.local scripts/setup.mjs"
+    "db:setup": "node --env-file=.env.local scripts/setup.mjs",
+    "db:replay": "node --env-file=.env.local scripts/replay.mjs",
+    "test:simulator": "python3 -m unittest discover -s simulator",
+    "monitor": "node --env-file=.env.monitor scripts/monitor.mjs",
+    "monitor:check": "node --env-file=.env.readers scripts/check-monitor.mjs"
   },
   "dependencies": {
     "drizzle-orm": "0.45.4",

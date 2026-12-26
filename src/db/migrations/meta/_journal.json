@@ -8,6 +8,20 @@
       "when": 1798251062970,
       "tag": "0000_sample",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798252498413,
+      "tag": "0001_replay",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798252836787,
+      "tag": "0002_monitoring",
+      "breakpoints": true
     }
   ]
 }

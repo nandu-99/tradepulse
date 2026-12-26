@@ -1,3 +1,4 @@
+import { setupMonitor } from "./monitor-setup.mjs";
 import { randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { parseEnv } from "node:util";
@@ -58,8 +59,12 @@ async function setup() {
         await admin.query(`create role ${username} login password '${password}'`);
       }
       await admin.query(`grant usage on schema tradepulse to ${username}`);
-      await admin.query(`grant select on tradepulse.sample_overview to ${username}`);
+      await admin.query(`grant select on tradepulse.sample_overview,
+        tradepulse.live_overview, tradepulse.live_events to ${username}`);
+      await admin.query(`grant execute on function tradepulse.replay_metrics(text,bigint),
+        tradepulse.order_snapshot(text,bigint) to ${username}`);
     }
+    await setupMonitor(admin, direct);
     await admin.query("commit");
     for (const url of readers) {
       const client = new Client({connectionString: url.href, connectionTimeoutMillis: 12000});

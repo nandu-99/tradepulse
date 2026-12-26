@@ -1,0 +1,66 @@
+{
+  "id": "94fcbd22-18c8-4df9-b1cf-ca8e6ab542ad",
+  "prevId": "60e87075-789f-4718-b70a-0325c29899d8",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "tradepulse.sample_orders": {
+      "name": "sample_orders",
+      "schema": "tradepulse",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "first_fill_us": {
+          "name": "first_fill_us",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sample_status": {
+          "name": "sample_status",
+          "value": "(\"tradepulse\".\"sample_orders\".\"status\" = 'filled' AND \"tradepulse\".\"sample_orders\".\"first_fill_us\" IS NOT NULL AND \"tradepulse\".\"sample_orders\".\"first_fill_us\" >= 0)\n    OR (\"tradepulse\".\"sample_orders\".\"status\" = 'rejected' AND \"tradepulse\".\"sample_orders\".\"first_fill_us\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {
+    "tradepulse": "tradepulse"
+  },
+  "views": {
+    "tradepulse.sample_overview": {
+      "name": "sample_overview",
+      "schema": "tradepulse",
+      "columns": {},
+      "definition": "select count(*)::int as \"submitted\", (count(*) filter (where status = 'filled'))::int as \"filled\", (count(*) filter (where status = 'rejected'))::int as \"rejected\", (100.0 * count(*) filter (where status = 'filled') / nullif(count(*), 0))::float8 as \"fill_rate\", (100.0 * count(*) filter (where status = 'rejected') / nullif(count(*), 0))::float8 as \"rejection_rate\" from \"tradepulse\".\"sample_orders\"",
+      "materialized": false,
+      "isExisting": false
+    }
+  },
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
