@@ -1,0 +1,35 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_NEON",
+      "label": "TradePulse Neon",
+      "type": "datasource",
+      "pluginId": "grafana-postgresql-datasource",
+      "pluginName": "PostgreSQL"
+    }
+  ],
+  "title": "TradePulse - Simulation - Database check",
+  "schemaVersion": 39,
+  "editable": true,
+  "refresh": "",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Simulation - Phase 1 sample",
+      "type": "table",
+      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 6 },
+      "datasource": { "type": "grafana-postgresql-datasource", "uid": "${DS_NEON}" },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "grafana-postgresql-datasource", "uid": "${DS_NEON}" },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT submitted, filled, rejected, fill_rate AS \"Fill rate (%)\", rejection_rate AS \"Rejection rate (%)\" FROM tradepulse.sample_overview"
+        }
+      ]
+    }
+  ]
+}

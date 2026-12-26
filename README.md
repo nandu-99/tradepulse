@@ -1,1 +1,1 @@
-# tradepulse
+# TradePulse
